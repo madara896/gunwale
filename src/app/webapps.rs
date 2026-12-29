@@ -14,7 +14,7 @@ use crate::ipc::WebAppAct;
 use crate::launch::LaunchRequest;
 use crate::manifest::{self, Fetched};
 use crate::tabs::{TabId, TabState};
-use crate::webapps::{ARGUMENT, WebApp, WebApps, can_install, icon_file, preview_file};
+use crate::webapps::{WebApp, WebApps, can_install, icon_file, preview_file};
 use crate::{favicons, i18n, navigation, owner_only, platform};
 
 const PANEL_WIDTH: f64 = 340.0;
@@ -272,7 +272,7 @@ impl Browser {
             .and_then(|m| m.icon.as_deref())
             .and_then(|png| self.write_icon_png(png, &id))
             .or_else(|| tab.favicon.clone().and_then(|key| self.write_app_icon(&key, &id)));
-        match platform::create_site_shortcuts(&app.name, &format!("{ARGUMENT}{id}"), icon.as_deref()) {
+        match platform::create_site_shortcuts(&app.name, &id, icon.as_deref()) {
             Ok(files) => app.shortcuts = files,
             Err(e) => {
                 tracing::error!("no shortcut was made: {e}");

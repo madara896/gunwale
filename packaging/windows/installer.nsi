@@ -72,6 +72,8 @@ RequestExecutionLevel user
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "Sections.nsh"
+!include "Win\COM.nsh"
+!include "Win\Propkey.nsh"
 
 Var UpdateMode
 ; Who the installation is for: "CurrentUser" or "AllUsers", as in the registry.
@@ -481,15 +483,22 @@ Section "$(SecCoreTitle)" SecCore
   ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
   IntFmt $0 "0x%08X" $0
   WriteRegDWORD SHCTX "${UNINST_KEY}" "EstimatedSize" "$0"
+
+  ; Shortcuts of an older version get the name the windows now carry.
+  Call UpdateExistingShortcutIds
 SectionEnd
 
 Section "$(SecDesktopTitle)" SecDesktop
   CreateShortCut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\gunwale.ico" 0
+  StrCpy $R0 "$DESKTOP\${APP_NAME}.lnk"
+  Call SetShortcutId
 SectionEnd
 
 Section "$(SecStartMenuTitle)" SecStartMenu
   CreateDirectory "$SMPROGRAMS\${APP_NAME}"
   CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\gunwale.ico" 0
+  StrCpy $R0 "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
+  Call SetShortcutId
   CreateShortCut "$SMPROGRAMS\${APP_NAME}\$(ShortUninstallName).lnk" "$INSTDIR\uninstall.exe" "/$Mode" "$INSTDIR\gunwale.ico" 0
 SectionEnd
 
@@ -611,6 +620,85 @@ FunctionEnd
 ; runs as the person, opens it.
 Function OpenApp
   Exec '"$WINDIR\explorer.exe" "$INSTDIR\${APP_EXE}"'
+FunctionEnd
+
+; Gives the shortcut in $R0 the AppUserModelID ${APP_ID}, the name its windows carry, so that the
+; taskbar groups them under one button. CreateShortCut cannot write this property.
+Function SetShortcutId
+  Push $0
+  Push $1
+  Push $2
+  Push $3
+  Push $4
+  Push $5
+  Push $6
+  Push $7
+  !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r1 ".r0"
+  ${If} $1 P<> 0
+    ${IUnknown::QueryInterface} $1 '("${IID_IPersistFile}",.r2)i.r0'
+    ${If} $2 P<> 0
+      ${IPersistFile::Load} $2 "('$R0', ${STGM_READWRITE})i.r0"
+      ${If} $0 = 0
+        ${IUnknown::QueryInterface} $1 '("${IID_IPropertyStore}",.r3)i.r0'
+        ${If} $3 P<> 0
+          System::Call '*${SYSSTRUCT_PROPERTYKEY}(${PKEY_AppUserModel_ID})p.r4'
+          StrLen $7 "${APP_ID}"
+          IntOp $7 $7 + 1
+          IntOp $7 $7 * 2
+          System::Call 'ole32::CoTaskMemAlloc(i $7)p.r6'
+          ${If} $6 P<> 0
+            StrLen $7 "${APP_ID}"
+            IntOp $7 $7 + 1
+            System::Call '*$6(&w$7 "${APP_ID}")'
+            System::Call '*${SYSSTRUCT_PROPVARIANT}(${VT_LPWSTR},,p r6)p.r5'
+            ${IPropertyStore::SetValue} $3 '($4,$5)i.r0'
+            ${If} $0 = 0
+              ${IPropertyStore::Commit} $3 "i.r0"
+              ; Commit only ends the change in memory: Save writes the file.
+              ${If} $0 = 0
+                ${IPersistFile::Save} $2 "('$R0',1)i.r0"
+              ${EndIf}
+            ${EndIf}
+            System::Free $5
+            System::Call 'ole32::CoTaskMemFree(p r6)'
+          ${EndIf}
+          System::Free $4
+          ${IUnknown::Release} $3 ""
+        ${EndIf}
+      ${EndIf}
+      ${IUnknown::Release} $2 ""
+    ${EndIf}
+    ${IUnknown::Release} $1 ""
+  ${EndIf}
+  Pop $7
+  Pop $6
+  Pop $5
+  Pop $4
+  Pop $3
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
+; Shortcuts of an older version have no AppUserModelID, and a window that now carries one would sit
+; beside them in a second button. Updates keep the shortcuts that are there, so give them the name
+; too. The taskbar pin is the person's own copy of the Start Menu shortcut, in their own folder
+; whichever way the program was installed: APPDATA of the environment, which does not follow the
+; mode of the installation.
+Function UpdateExistingShortcutIds
+  ReadEnvStr $R1 "APPDATA"
+  ${If} ${FileExists} "$DESKTOP\${APP_NAME}.lnk"
+    StrCpy $R0 "$DESKTOP\${APP_NAME}.lnk"
+    Call SetShortcutId
+  ${EndIf}
+  ${If} ${FileExists} "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
+    StrCpy $R0 "$SMPROGRAMS\${APP_NAME}\${APP_NAME}.lnk"
+    Call SetShortcutId
+  ${EndIf}
+  ${If} ${FileExists} "$R1\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\${APP_NAME}.lnk"
+    StrCpy $R0 "$R1\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\${APP_NAME}.lnk"
+    Call SetShortcutId
+  ${EndIf}
 FunctionEnd
 
 ; The browser updates itself with "/S /UPDATE": only the program files change. Shortcuts the person

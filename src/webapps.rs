@@ -135,6 +135,12 @@ impl WebApps {
     }
 }
 
+/// The name the desktop knows an installed site by: one taskbar button of its own, tied to the
+/// shortcut that opens it.
+pub fn app_user_model_id(id: &str) -> String {
+    format!("{}.app.{id}", crate::branding::APP_ID)
+}
+
 /// Where the picture of its shortcuts is. The desktop reads it as long as they exist.
 pub fn icon_file(dir: &Path, id: &str) -> PathBuf {
     dir.join(format!("{id}.ico"))

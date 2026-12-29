@@ -120,7 +120,7 @@ pub use windows_edge::DrawerEdge;
 #[cfg(target_os = "windows")]
 mod windows_shortcuts;
 #[cfg(target_os = "windows")]
-pub use windows_shortcuts::{SITE_SHORTCUTS, create_site_shortcuts};
+pub use windows_shortcuts::{SITE_SHORTCUTS, create_site_shortcuts, set_app_identity};
 
 /// Nothing makes these files on the other systems yet, so no site can be installed there.
 #[cfg(not(target_os = "windows"))]
@@ -130,7 +130,7 @@ mod no_shortcuts {
 
     pub const SITE_SHORTCUTS: bool = false;
 
-    pub fn create_site_shortcuts(_name: &str, _argument: &str, _icon: Option<&Path>) -> io::Result<Vec<PathBuf>> {
+    pub fn create_site_shortcuts(_name: &str, _id: &str, _icon: Option<&Path>) -> io::Result<Vec<PathBuf>> {
         Err(io::ErrorKind::Unsupported.into())
     }
 }

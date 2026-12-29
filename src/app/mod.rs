@@ -1075,6 +1075,11 @@ impl Browser {
         let app_icon_png = app.as_ref().and_then(|a| crate::webapps::icon_png(&paths.app_icons_dir(), &a.id));
         let app_icon_data = app_icon_png.as_deref().map(webapps::data_url);
         let app_window_icon = app_icon_png.as_deref().and_then(crate::webview::decode_window_icon);
+        // The name the taskbar groups the window under: the browser's own, or the site's own.
+        let app_identity = app.as_ref().map_or_else(
+            || crate::branding::APP_ID.to_string(),
+            |a| crate::webapps::app_user_model_id(&a.id),
+        );
         let mut views = Views::new(
             target,
             proxy.clone(),
@@ -1086,6 +1091,7 @@ impl Browser {
             maximized,
             theme_colors,
             app_window_icon,
+            &app_identity,
             &title,
             &config.language,
             favicons,

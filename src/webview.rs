@@ -537,6 +537,7 @@ impl Views {
         maximized: bool,
         theme_colors: WindowThemeColors,
         app_icon: Option<Icon>,
+        app_identity: &str,
         title: &str,
         language: &str,
         favicons: SharedFavicons,
@@ -559,6 +560,7 @@ impl Views {
             wb = wb.with_window_icon(Some(icon));
         }
         let window = wb.build(target).map_err(ViewError::Window)?;
+        platform::set_app_identity(&window, app_identity);
         platform::set_taskbar_icon(&window, window_icon);
         let window_id = window.id();
         platform::apply_window_theme(&window, theme_colors);

@@ -255,6 +255,9 @@ pub fn configure_window_builder(wb: WindowBuilder) -> WindowBuilder {
 /// The window itself carries its picture; there is no separate one for the dock.
 pub fn set_taskbar_icon(_window: &Window, _icon: Option<tao::window::Icon>) {}
 
+/// The dock does not need a separate name for the window of an app.
+pub fn set_app_identity(_window: &Window, _identity: &str) {}
+
 /// F1 to F20, by number.
 const FUNCTION_KEYS: [u16; 20] =
     [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90];
